@@ -37,24 +37,34 @@ class OrderRepository {
     );
   }
 
-  Future<Order> createOrder(String productLink, {String? productNote}) async {
+  Future<Order> createOrder(
+    String productLink, {
+    String? productNote,
+  }) async {
+    final data = <String, dynamic>{'product_link': productLink};
+    if (productNote != null) {
+      data['product_note'] = productNote;
+    }
+
     return _api.post<Order>(
       '/orders',
-      data: {
-        'product_link': productLink,
-        if (productNote != null) 'product_note': productNote,
-      },
+      data: data,
       parser: (json) => Order.fromJson(ApiClient.unwrapResource(json)),
     );
   }
 
-  Future<List<Order>> createBatch(List<String> links, {List<String>? notes}) async {
+  Future<List<Order>> createBatch(
+    List<String> links, {
+    List<String?>? notes,
+  }) async {
+    final data = <String, dynamic>{'links': links};
+    if (notes != null) {
+      data['notes'] = notes;
+    }
+
     final result = await _api.post<dynamic>(
       '/orders/batch',
-      data: {
-        'links': links,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      },
+      data: data,
       parser: (json) => json,
     );
 
@@ -76,6 +86,14 @@ class OrderRepository {
     return _api.post<Order>(
       '/orders/$orderId/payment-sent',
       data: {'method': method},
+      parser: (json) => Order.fromJson(ApiClient.unwrapResource(json)),
+    );
+  }
+
+  Future<Order> updateProductNote(int orderId, {String? productNote}) async {
+    return _api.put<Order>(
+      '/orders/$orderId/variant',
+      data: {'product_note': productNote},
       parser: (json) => Order.fromJson(ApiClient.unwrapResource(json)),
     );
   }
@@ -132,6 +150,17 @@ class NotificationRepository {
       },
     );
   }
+
+  Future<AppNotification> markAsRead(int id) async {
+    return _api.post<AppNotification>(
+      '/notifications/$id/read',
+      parser: (json) => AppNotification.fromJson(ApiClient.unwrapResource(json)),
+    );
+  }
+
+  Future<void> markAllAsRead() async {
+    await _api.postVoid('/notifications/read-all');
+  }
 }
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
@@ -156,10 +185,69 @@ final orderDetailProvider =
   return ref.watch(orderRepositoryProvider).fetchOrder(id);
 });
 
-final notificationsProvider = FutureProvider<List<AppNotification>>((ref) async {
-  final result = await ref.watch(notificationRepositoryProvider).fetchNotifications();
-  return result.data;
+final notificationsProvider =
+    StateNotifierProvider<NotificationsNotifier, AsyncValue<List<AppNotification>>>((ref) {
+  return NotificationsNotifier(ref.watch(notificationRepositoryProvider));
 });
+
+class NotificationsNotifier extends StateNotifier<AsyncValue<List<AppNotification>>> {
+  NotificationsNotifier(this._repo) : super(const AsyncValue.loading()) {
+    refresh();
+  }
+
+  final NotificationRepository _repo;
+
+  Future<void> refresh() async {
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(() async {
+      final result = await _repo.fetchNotifications();
+      return result.data;
+    });
+  }
+
+  Future<void> syncQuietly(List<AppNotification> notifications) async {
+    state = AsyncValue.data(notifications);
+  }
+
+  Future<void> markAsRead(int id) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+
+    final index = current.indexWhere((n) => n.id == id);
+    if (index == -1 || !current[index].isUnread) return;
+
+    final previous = current;
+    final optimistic = [...current];
+    optimistic[index] = optimistic[index].copyWith(readAt: DateTime.now());
+    state = AsyncValue.data(optimistic);
+
+    try {
+      final updated = await _repo.markAsRead(id);
+      final synced = [...optimistic];
+      synced[index] = updated;
+      state = AsyncValue.data(synced);
+    } catch (_) {
+      state = AsyncValue.data(previous);
+    }
+  }
+
+  Future<void> markAllAsRead() async {
+    final current = state.valueOrNull;
+    if (current == null || !current.any((n) => n.isUnread)) return;
+
+    final previous = current;
+    final now = DateTime.now();
+    state = AsyncValue.data(
+      current.map((n) => n.isUnread ? n.copyWith(readAt: now) : n).toList(),
+    );
+
+    try {
+      await _repo.markAllAsRead();
+    } catch (_) {
+      state = AsyncValue.data(previous);
+    }
+  }
+}
 
 final unreadNotificationCountProvider = Provider<int>((ref) {
   final notifications = ref.watch(notificationsProvider);

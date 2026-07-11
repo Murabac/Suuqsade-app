@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.suuqsade" "\0"
-            VALUE "FileDescription", "suuqsade" "\0"
+            VALUE "FileDescription", "Suuqsade" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "suuqsade" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.suuqsade. All rights reserved." "\0"
             VALUE "OriginalFilename", "suuqsade.exe" "\0"
-            VALUE "ProductName", "suuqsade" "\0"
+            VALUE "ProductName", "Suuqsade" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

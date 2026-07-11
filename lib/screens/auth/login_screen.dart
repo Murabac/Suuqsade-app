@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suuqsade/providers/auth_provider.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/services/api_client.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
 
@@ -24,9 +25,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _continue() async {
+    final l10n = ref.read(appLocalizationsProvider);
     final phone = _phoneController.text.trim();
     if (phone.length < 8) {
-      if (mounted) setState(() => _error = 'Enter a valid phone number.');
+      if (mounted) setState(() => _error = l10n.invalidPhone);
       return;
     }
 
@@ -38,14 +40,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = 'Something went wrong. Please try again.');
-      }
+      if (mounted) setState(() => _error = l10n.genericError);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final isLoading = ref.watch(authProvider).isLoading;
 
     return Scaffold(
@@ -57,24 +58,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               const SizedBox(height: 48),
               const Center(child: BrandLogoMark(size: 72)),
+              const SizedBox(height: 16),
+              Center(child: BrandWordmark(height: 28)),
               const SizedBox(height: 24),
-              const Center(
+              Center(
                 child: Text(
-                  'Welcome to Suuqsade',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                  l10n.welcomeTitle,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  'Shop Shein & Amazon from Somalia',
+                  l10n.welcomeSubtitle,
                   style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
                 ),
               ),
               const SizedBox(height: 40),
-              const Text(
-                'Phone number',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              Text(
+                l10n.phoneNumber,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -94,13 +97,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ],
               const Spacer(),
               PrimaryButton(
-                label: 'Continue',
+                label: l10n.continueLabel,
                 isLoading: isLoading,
                 onPressed: _continue,
               ),
               const SizedBox(height: 8),
               Text(
-                'MVP uses fixed OTP: 123456',
+                l10n.otpDevHint,
                 style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
                 textAlign: TextAlign.center,
               ),

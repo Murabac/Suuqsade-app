@@ -7,6 +7,7 @@ class StorageService {
 
   static const _tokenKey = 'auth_token';
   static const _phoneKey = 'phone_number';
+  static const _languageKey = 'app_language';
 
   Future<String?> getToken() async => _prefs.getString(_tokenKey);
 
@@ -23,6 +24,12 @@ class StorageService {
   }
 
   Future<String?> getPhone() async => _prefs.getString(_phoneKey);
+
+  Future<void> saveLanguage(String code) async {
+    await _prefs.setString(_languageKey, code);
+  }
+
+  Future<String?> getLanguage() async => _prefs.getString(_languageKey);
 
   Future<void> clearAll() async {
     await _prefs.remove(_tokenKey);

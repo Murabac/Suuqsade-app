@@ -19,6 +19,18 @@ class AppNotification {
 
   bool get isUnread => readAt == null;
 
+  AppNotification copyWith({DateTime? readAt}) {
+    return AppNotification(
+      id: id,
+      title: title,
+      body: body,
+      type: type,
+      data: data,
+      readAt: readAt ?? this.readAt,
+      createdAt: createdAt,
+    );
+  }
+
   int? get orderId {
     final id = data?['order_id'];
     if (id is int) return id;

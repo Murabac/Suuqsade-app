@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suuqsade/models/user.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/services/api_client.dart';
 import 'package:suuqsade/services/storage_service.dart';
 
@@ -113,12 +114,13 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._repo, this._storage) : super(const AuthState()) {
+  AuthNotifier(this._repo, this._storage, this._locale) : super(const AuthState()) {
     _bootstrap();
   }
 
   final AuthRepository _repo;
   final StorageService _storage;
+  final LocaleNotifier _locale;
 
   Future<void> _bootstrap() async {
     final token = await _storage.getToken();
@@ -129,6 +131,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     try {
       final user = await _repo.fetchProfile();
+      await _locale.setLanguage(user.language);
       state = state.copyWith(user: user, isInitialized: true);
     } catch (_) {
       await _storage.clearAll();
@@ -157,6 +160,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         code: code,
         name: name,
       );
+      await _locale.setLanguage(user.language);
       state = state.copyWith(user: user);
       return user;
     } finally {
@@ -179,6 +183,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       language: language,
       deliveryAddress: deliveryAddress,
     );
+    if (language != null) {
+      await _locale.setLanguage(language);
+    }
     state = state.copyWith(user: user);
   }
 
@@ -193,5 +200,6 @@ final authProvider =
   return AuthNotifier(
     ref.watch(authRepositoryProvider),
     ref.watch(storageServiceProvider),
+    ref.watch(localeProvider.notifier),
   );
 });

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
 
-class TrendingScreen extends StatelessWidget {
+class TrendingScreen extends ConsumerWidget {
   const TrendingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -13,21 +17,20 @@ class TrendingScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Trending',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              Text(
+                l10n.trending,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Text(
-                'Coming soon',
+                l10n.trendingComingSoon,
                 style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
               ),
-              const Expanded(
+              Expanded(
                 child: EmptyState(
                   icon: Icons.trending_up,
-                  title: 'Trending items coming in v2',
-                  subtitle:
-                      'For now, paste a Shein or Amazon link on the Home tab to place an order.',
+                  title: l10n.trendingV2Title,
+                  subtitle: l10n.trendingV2Subtitle,
                 ),
               ),
             ],

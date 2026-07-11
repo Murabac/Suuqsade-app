@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:suuqsade/config/constants.dart';
 import 'package:suuqsade/models/order.dart';
+import 'package:suuqsade/l10n/app_localizations.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/providers/orders_provider.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
 import 'package:suuqsade/widgets/status_pill.dart';
@@ -18,8 +20,17 @@ class OrdersScreen extends ConsumerStatefulWidget {
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   OrderFilter _filter = OrderFilter.all;
 
+  String _filterLabel(AppLocalizations l10n, OrderFilter filter) {
+    return switch (filter) {
+      OrderFilter.all => l10n.filterAll,
+      OrderFilter.active => l10n.filterActive,
+      OrderFilter.delivered => l10n.filterDelivered,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final ordersAsync = ref.watch(ordersProvider(_filter));
 
     return Scaffold(
@@ -27,11 +38,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Text(
-                'My Orders',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                l10n.myOrders,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 16),
@@ -44,7 +55,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
                       label: Text(
-                        f.name[0].toUpperCase() + f.name.substring(1),
+                        _filterLabel(l10n, f),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -66,20 +77,21 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             const SizedBox(height: 8),
             Expanded(
               child: ordersAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(
-                  icon: Icons.error_outline,
-                  title: 'Could not load orders',
+                loading: () => LoadingState(message: l10n.loading),
+                error: (e, _) => ErrorState(
+                  title: l10n.couldNotLoadOrders,
                   subtitle: e.toString(),
+                  retryLabel: l10n.retry,
+                  onRetry: () => ref.invalidate(ordersProvider(_filter)),
                 ),
                 data: (orders) {
                   if (orders.isEmpty) {
                     return EmptyState(
                       icon: Icons.shopping_bag_outlined,
-                      title: 'No orders here',
+                      title: l10n.noOrdersHere,
                       subtitle: _filter == OrderFilter.delivered
-                          ? 'Delivered orders will appear here'
-                          : 'Your orders will appear here',
+                          ? l10n.noOrdersDeliveredHint
+                          : l10n.noOrdersDefaultHint,
                     );
                   }
                   return RefreshIndicator(
@@ -87,7 +99,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       ref.invalidate(ordersProvider(_filter));
                       await ref.read(ordersProvider(_filter).future);
                     },
-                    child: _OrderList(orders: orders),
+                    child: _OrderList(orders: orders, l10n: l10n),
                   );
                 },
               ),
@@ -100,9 +112,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 }
 
 class _OrderList extends StatelessWidget {
-  const _OrderList({required this.orders});
+  const _OrderList({required this.orders, required this.l10n});
 
   final List<Order> orders;
+  final AppLocalizations l10n;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +143,7 @@ class _OrderList extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     color: AppColors.primarySoft,
                     child: Text(
-                      'Submitted together · ${batch.length} items',
+                      '${l10n.batchSubmittedTogether} · ${l10n.batchItemCount(batch.length)}',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -178,9 +191,7 @@ class _OrderTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            border: inBatch
-                ? null
-                : Border.all(color: const Color(0xFFF0F0F0)),
+            border: inBatch ? null : Border.all(color: const Color(0xFFF0F0F0)),
             borderRadius: inBatch ? null : BorderRadius.circular(12),
           ),
           child: Row(

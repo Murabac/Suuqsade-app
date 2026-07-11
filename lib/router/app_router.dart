@@ -10,13 +10,13 @@ import 'package:suuqsade/screens/orders/order_detail_screen.dart';
 import 'package:suuqsade/screens/orders/payment_screen.dart';
 import 'package:suuqsade/screens/shell/main_shell.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authListenable = _AuthRefreshListenable(ref);
 
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/login',
     refreshListenable: authListenable,
     redirect: (context, state) {

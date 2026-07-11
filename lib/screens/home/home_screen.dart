@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suuqsade/config/constants.dart';
+import 'package:suuqsade/l10n/app_localizations.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/providers/orders_provider.dart';
 import 'package:suuqsade/services/api_client.dart';
 import 'package:suuqsade/utils/link_utils.dart';
+import 'package:suuqsade/utils/product_link_launcher.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
+import 'package:suuqsade/widgets/product_variant_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -38,12 +42,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _submit() {
+    final l10n = ref.read(appLocalizationsProvider);
     final link = normalizeProductLinkInput(_linkController.text);
     if (link != _linkController.text) {
       _linkController.text = link;
     }
     if (!_isValidLink(link)) {
-      setState(() => _error = 'Only Shein and Amazon links are supported for now.');
+      setState(() => _error = l10n.onlySheinAmazon);
       return;
     }
     setState(() => _error = null);
@@ -51,14 +56,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _showBatchDialog(String link) {
+    final l10n = ref.read(appLocalizationsProvider);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _BatchDialog(
-        onSingle: () {
+        l10n: l10n,
+        onSingle: () async {
           Navigator.pop(ctx);
-          _createSingleOrder(link);
+          await _createSingleOrder(link);
         },
         onMultiple: () {
           Navigator.pop(ctx);
@@ -69,9 +76,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _createSingleOrder(String link) async {
+    final l10n = ref.read(appLocalizationsProvider);
+    final variant = await showProductVariantSheet(context: context, l10n: l10n);
+    if (variant == null || !mounted) {
+      return;
+    }
+
     setState(() => _isSubmitting = true);
     try {
-      final order = await ref.read(orderRepositoryProvider).createOrder(link);
+      final order = await ref.read(orderRepositoryProvider).createOrder(
+            link,
+            productNote: variant.toProductNoteOrNull(),
+          );
       for (final filter in OrderFilter.values) {
         ref.invalidate(ordersProvider(filter));
       }
@@ -86,8 +102,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _openSheinStore() async {
+    final opened = await openSheinStore();
+    if (!opened && mounted) {
+      final l10n = ref.read(appLocalizationsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.couldNotOpenLink)),
+      );
+    }
+  }
+
+  Future<void> _openAmazonStore() async {
+    final opened = await openAmazonStore();
+    if (!opened && mounted) {
+      final l10n = ref.read(appLocalizationsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.couldNotOpenLink)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final settings = ref.watch(publicSettingsProvider);
     final hasLink = _linkController.text.trim().isNotEmpty;
 
@@ -100,39 +137,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 const BrandLogoMark(),
                 const SizedBox(width: 10),
-                const Text(
-                  'SUUQSADE',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
-                    letterSpacing: 1,
-                  ),
-                ),
+                BrandWordmark(height: 22),
                 const Spacer(),
               ],
             ),
             const SizedBox(height: 28),
             RichText(
-              text: const TextSpan(
-                style: TextStyle(
+              text: TextSpan(
+                style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF111827),
                   height: 1.2,
                 ),
                 children: [
-                  TextSpan(text: 'Shop the world,\n'),
+                  TextSpan(text: l10n.homeHeadline1),
                   TextSpan(
-                    text: 'delivered to you.',
-                    style: TextStyle(color: AppColors.primary),
+                    text: l10n.homeHeadline2,
+                    style: const TextStyle(color: AppColors.primary),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Paste any Shein or Amazon link to get a quote.',
+              l10n.homeSubtitle,
               style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
             ),
             const SizedBox(height: 24),
@@ -141,7 +170,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onChanged: (_) => setState(() {}),
               keyboardType: TextInputType.url,
               decoration: InputDecoration(
-                hintText: 'Paste your Shein or Amazon link here',
+                hintText: l10n.pasteLinkHint,
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.content_paste_outlined, size: 20),
                   onPressed: _paste,
@@ -154,13 +183,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
             const SizedBox(height: 12),
             PrimaryButton(
-              label: 'Submit Order',
+              label: l10n.submitOrder,
               isLoading: _isSubmitting,
               onPressed: hasLink && !_isSubmitting ? _submit : null,
             ),
             const SizedBox(height: 24),
             Text(
-              'WE DELIVER FROM',
+              l10n.weDeliverFrom,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -171,20 +200,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                _PlatformChip(label: 'Shein', color: const Color(0xFF111827)),
+                _PlatformChip(
+                  assetPath: 'brand-assets/SHEIN LOGO.png',
+                  label: 'Shein',
+                  onTap: _openSheinStore,
+                ),
                 const SizedBox(width: 8),
-                _PlatformChip(label: 'Amazon', color: const Color(0xFFFF9900)),
+                _PlatformChip(
+                  assetPath: 'brand-assets/AMAZON LOGO.jpg',
+                  label: 'Amazon',
+                  onTap: _openAmazonStore,
+                ),
               ],
             ),
             if (!hasLink) ...[
               const SizedBox(height: 40),
               EmptyState(
                 icon: Icons.shopping_bag_outlined,
-                title: 'Paste your first link to get started',
+                title: l10n.pasteFirstLink,
                 subtitle: settings.maybeWhen(
-                  data: (s) =>
-                      'You\'ll get a quote within ${s.quoteResponseHours} hours.',
-                  orElse: () => 'You\'ll get a quote within 24 hours.',
+                  data: (s) => l10n.quoteWithinHours(s.quoteResponseHours),
+                  orElse: () => l10n.quoteWithinHours('24'),
                 ),
               ),
             ],
@@ -196,38 +232,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 class _PlatformChip extends StatelessWidget {
-  const _PlatformChip({required this.label, required this.color});
+  const _PlatformChip({
+    required this.assetPath,
+    required this.label,
+    required this.onTap,
+  });
 
+  final String assetPath;
   final String label;
-  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF9FAFB),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFF0F0F0)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF9FAFB),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFF0F0F0)),
+          ),
+          child: Image.asset(
+            assetPath,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade600,
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -235,9 +276,14 @@ class _PlatformChip extends StatelessWidget {
 }
 
 class _BatchDialog extends StatelessWidget {
-  const _BatchDialog({required this.onSingle, required this.onMultiple});
+  const _BatchDialog({
+    required this.l10n,
+    required this.onSingle,
+    required this.onMultiple,
+  });
 
-  final VoidCallback onSingle;
+  final AppLocalizations l10n;
+  final Future<void> Function() onSingle;
   final VoidCallback onMultiple;
 
   @override
@@ -271,20 +317,23 @@ class _BatchDialog extends StatelessWidget {
             child: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Is this your only order?',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          Text(
+            l10n.batchOnlyOrder,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
-            'You can submit multiple links together and we\'ll track them as a batch.',
+            l10n.batchMultipleHint,
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
           ),
           const SizedBox(height: 24),
-          PrimaryButton(label: 'Yes, just this one', onPressed: onSingle),
+          PrimaryButton(
+            label: l10n.yesJustOne,
+            onPressed: () async => onSingle(),
+          ),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: onMultiple, child: const Text('No, I have more links')),
+          OutlinedButton(onPressed: onMultiple, child: Text(l10n.noMoreLinks)),
         ],
       ),
     );

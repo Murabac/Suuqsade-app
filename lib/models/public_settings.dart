@@ -1,13 +1,15 @@
 class PublicSettings {
   const PublicSettings({
-    required this.merchantNumber,
+    required this.zaadMerchantNumber,
+    required this.edahabMerchantNumber,
     required this.defaultServiceFeePct,
     required this.defaultShippingFee,
     required this.quoteResponseHours,
     required this.paymentConfirmMinutes,
   });
 
-  final String merchantNumber;
+  final String zaadMerchantNumber;
+  final String edahabMerchantNumber;
   final String defaultServiceFeePct;
   final String defaultShippingFee;
   final String quoteResponseHours;
@@ -15,7 +17,12 @@ class PublicSettings {
 
   factory PublicSettings.fromJson(Map<String, dynamic> json) {
     return PublicSettings(
-      merchantNumber: json['merchant_number'] as String? ?? '0000000',
+      zaadMerchantNumber:
+          json['zaad_merchant_number'] as String? ??
+          json['merchant_number'] as String? ??
+          '487960',
+      edahabMerchantNumber:
+          json['edahab_merchant_number'] as String? ?? '19272',
       defaultServiceFeePct:
           json['default_service_fee_pct']?.toString() ?? '10',
       defaultShippingFee:
@@ -27,7 +34,8 @@ class PublicSettings {
   }
 
   static const fallback = PublicSettings(
-    merchantNumber: '0000000',
+    zaadMerchantNumber: '487960',
+    edahabMerchantNumber: '19272',
     defaultServiceFeePct: '10',
     defaultShippingFee: '15.00',
     quoteResponseHours: '24',

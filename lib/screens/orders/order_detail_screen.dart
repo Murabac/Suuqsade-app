@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suuqsade/config/constants.dart';
 import 'package:suuqsade/models/order.dart';
+import 'package:suuqsade/l10n/app_localizations.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/providers/orders_provider.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
+import 'package:suuqsade/widgets/product_detail_section.dart';
 import 'package:suuqsade/widgets/order_timeline.dart';
 import 'package:suuqsade/widgets/status_pill.dart';
 
@@ -25,7 +28,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       ref.invalidate(orderDetailProvider(widget.orderId));
     });
   }
@@ -38,6 +41,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final orderAsync = ref.watch(orderDetailProvider(widget.orderId));
 
     return Scaffold(
@@ -46,14 +50,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/my-orders'),
         ),
-        title: const Text('Order details'),
+        title: Text(l10n.orderDetails),
       ),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => EmptyState(
-          icon: Icons.error_outline,
-          title: 'Could not load order',
+        loading: () => LoadingState(message: l10n.loading),
+        error: (e, _) => ErrorState(
+          title: l10n.couldNotLoadOrder,
           subtitle: e.toString(),
+          retryLabel: l10n.retry,
+          onRetry: () => ref.invalidate(orderDetailProvider(widget.orderId)),
         ),
         data: (order) => RefreshIndicator(
           onRefresh: () async {
@@ -66,27 +71,20 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Order #${order.id}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
-                        ),
-                        Text(
-                          order.displayName,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                    child: Text(
+                      'Order #${order.id}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                   ),
                   StatusPill(status: order.status, label: order.statusLabel),
                 ],
               ),
               const SizedBox(height: 16),
+              ProductDetailSection(order: order, l10n: l10n),
+              const SizedBox(height: 16),
               OrderTimeline(currentStatus: order.status),
               if (order.status == 'quoted' || order.totalAmount != null)
-                _QuoteCard(order: order),
+                _QuoteCard(order: order, l10n: l10n),
               if (order.status == 'payment_pending') ...[
                 const SizedBox(height: 12),
                 Container(
@@ -96,30 +94,30 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     color: AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'Waiting for payment confirmation. Use the USSD code from the payment screen if needed.',
-                    style: TextStyle(fontSize: 13),
+                  child: Text(
+                    l10n.paymentPendingHint,
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               ],
               if (order.trackingNote != null && order.trackingNote!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _InfoCard(
-                  title: 'Tracking note',
+                  title: l10n.trackingNoteLabel,
                   body: order.trackingNote!,
                 ),
               ],
               if (order.deliveryAddress != null && order.deliveryAddress!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _InfoCard(
-                  title: 'Delivery address',
+                  title: l10n.deliveryAddress,
                   body: order.deliveryAddress!,
                 ),
               ],
               const SizedBox(height: 20),
               if (order.canPay)
                 PrimaryButton(
-                  label: 'Pay now',
+                  label: l10n.payNow,
                   onPressed: () => context.push('/orders/${order.id}/payment'),
                 ),
             ],
@@ -131,13 +129,16 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
 }
 
 class _QuoteCard extends StatelessWidget {
-  const _QuoteCard({required this.order});
+  const _QuoteCard({required this.order, required this.l10n});
 
   final Order order;
+  final AppLocalizations l10n;
 
   @override
   Widget build(BuildContext context) {
     final serviceFee = _serviceFeeAmount();
+    final hasShipping = order.shippingFee != null;
+    final showFinalTotal = hasShipping && order.finalTotal != null;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -148,25 +149,30 @@ class _QuoteCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Price Breakdown',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          Text(
+            l10n.priceBreakdown,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           if (order.itemCost != null)
-            _Row(label: 'Item cost', value: order.itemCost!),
+            _Row(label: l10n.itemCost, value: order.itemCost!),
           if (serviceFee != null)
             _Row(
-              label: 'Service fee (${order.serviceFeePct ?? '10'}%)',
+              label: l10n.serviceFeeLabel(order.serviceFeePct ?? '10'),
               value: serviceFee,
             ),
-          if (order.shippingFee != null)
-            _Row(label: 'Shipping & customs', value: order.shippingFee!),
+          if (hasShipping)
+            _Row(label: l10n.shippingCustoms, value: order.shippingFee!)
+          else
+            _Row(label: l10n.shippingCustoms, value: l10n.shippingOnDelivery),
           const Divider(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                showFinalTotal ? l10n.amountPaid : l10n.totalDueNow,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               Text(
                 order.totalAmount ?? '—',
                 style: const TextStyle(
@@ -177,6 +183,25 @@ class _QuoteCard extends StatelessWidget {
               ),
             ],
           ),
+          if (showFinalTotal) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.finalTotal,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  order.finalTotal!,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

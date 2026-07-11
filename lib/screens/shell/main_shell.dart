@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:suuqsade/config/constants.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/providers/orders_provider.dart';
 import 'package:suuqsade/screens/home/home_screen.dart';
 import 'package:suuqsade/screens/notifications/notifications_screen.dart';
@@ -16,50 +17,54 @@ class MainShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final unread = ref.watch(unreadNotificationCountProvider);
 
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: navigationShell.goBranch,
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.primarySoft,
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: AppColors.primary),
-            label: 'Home',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2, color: AppColors.primary),
-            label: 'Orders',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.trending_up_outlined),
-            selectedIcon: Icon(Icons.trending_up, color: AppColors.primary),
-            label: 'Trending',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text('$unread'),
-              child: const Icon(Icons.notifications_outlined),
+      bottomNavigationBar: Directionality(
+        textDirection: TextDirection.ltr,
+        child: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: navigationShell.goBranch,
+          backgroundColor: Colors.white,
+          indicatorColor: AppColors.primarySoft,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home, color: AppColors.primary),
+              label: l10n.navHome,
             ),
-            selectedIcon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text('$unread'),
-              child: const Icon(Icons.notifications, color: AppColors.primary),
+            NavigationDestination(
+              icon: const Icon(Icons.inventory_2_outlined),
+              selectedIcon: const Icon(Icons.inventory_2, color: AppColors.primary),
+              label: l10n.navOrders,
             ),
-            label: 'Alerts',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: AppColors.primary),
-            label: 'Profile',
-          ),
-        ],
+            NavigationDestination(
+              icon: const Icon(Icons.trending_up_outlined),
+              selectedIcon: const Icon(Icons.trending_up, color: AppColors.primary),
+              label: l10n.navTrending,
+            ),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text('$unread'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text('$unread'),
+                child: const Icon(Icons.notifications, color: AppColors.primary),
+              ),
+              label: l10n.navAlerts,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline),
+              selectedIcon: const Icon(Icons.person, color: AppColors.primary),
+              label: l10n.navProfile,
+            ),
+          ],
+        ),
       ),
     );
   }

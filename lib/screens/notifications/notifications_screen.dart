@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:suuqsade/config/constants.dart';
+import 'package:suuqsade/providers/locale_provider.dart';
 import 'package:suuqsade/providers/orders_provider.dart';
 import 'package:suuqsade/widgets/common_widgets.dart';
 
@@ -11,46 +12,66 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final notificationsAsync = ref.watch(notificationsProvider);
+    final notifier = ref.read(notificationsProvider.notifier);
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Text(
-                'Notifications',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: notificationsAsync.maybeWhen(
+                data: (items) {
+                  final hasUnread = items.any((n) => n.isUnread);
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.notifications,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (hasUnread)
+                        TextButton(
+                          onPressed: notifier.markAllAsRead,
+                          child: Text(l10n.markAllAsRead),
+                        ),
+                    ],
+                  );
+                },
+                orElse: () => Text(
+                  l10n.notifications,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
               ),
             ),
             Expanded(
               child: notificationsAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(
-                  icon: Icons.error_outline,
-                  title: 'Could not load notifications',
+                loading: () => LoadingState(message: l10n.loading),
+                error: (e, _) => ErrorState(
+                  title: l10n.couldNotLoadNotifications,
                   subtitle: e.toString(),
+                  retryLabel: l10n.retry,
+                  onRetry: notifier.refresh,
                 ),
                 data: (items) {
                   if (items.isEmpty) {
-                    return const EmptyState(
+                    return EmptyState(
                       icon: Icons.notifications_none_outlined,
-                      title: 'No notifications yet',
-                      subtitle: 'Updates about your orders will appear here',
+                      title: l10n.noNotifications,
+                      subtitle: l10n.notificationsHint,
                     );
                   }
 
                   return RefreshIndicator(
-                    onRefresh: () async {
-                      ref.invalidate(notificationsProvider);
-                      await ref.read(notificationsProvider.future);
-                    },
+                    onRefresh: notifier.refresh,
                     child: ListView.separated(
                       padding: const EdgeInsets.all(20),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 4),
+                      separatorBuilder: (context, index) => const SizedBox(height: 4),
                       itemBuilder: (context, index) {
                         final n = items[index];
                         final time = _relativeTime(n.createdAt);
@@ -62,9 +83,10 @@ class NotificationsScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () {
+                            onTap: () async {
+                              await notifier.markAsRead(n.id);
                               final orderId = n.orderId;
-                              if (orderId != null) {
+                              if (orderId != null && context.mounted) {
                                 context.push('/orders/$orderId');
                               }
                             },
