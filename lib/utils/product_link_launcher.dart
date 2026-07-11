@@ -8,13 +8,21 @@ const amazonStoreUrl = 'https://www.amazon.ae/';
 const _linksChannel = MethodChannel('com.suuqsade.suuqsade/links');
 
 bool isSheinLink(String url) {
-  final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
-  return host.contains('shein.com');
+  final host = Uri.tryParse(url)?.host.toLowerCase();
+  if (host == null) {
+    return false;
+  }
+
+  return host == 'shein.com' || host.endsWith('.shein.com');
 }
 
 bool isAmazonLink(String url) {
-  final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
-  return host.contains('amazon.');
+  final host = Uri.tryParse(url)?.host.toLowerCase();
+  if (host == null) {
+    return false;
+  }
+
+  return RegExp(r'(^|\.)amazon\.[a-z]{2,}$').hasMatch(host);
 }
 
 /// Opens the retailer app when installed, otherwise the product page in the browser.

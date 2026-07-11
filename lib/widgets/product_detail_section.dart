@@ -55,7 +55,8 @@ class _ProductDetailSectionState extends ConsumerState<ProductDetailSection> {
             order.id,
             productNote: updated.toProductNoteOrNull(),
           );
-      ref.invalidate(orderDetailProvider(order.id));
+      // ignore: unused_result
+      ref.refresh(orderDetailProvider(order.id));
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

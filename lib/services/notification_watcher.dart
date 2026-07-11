@@ -23,6 +23,7 @@ class _NotificationWatcherState extends ConsumerState<NotificationWatcher>
   Timer? _timer;
   Set<int> _knownIds = {};
   bool _primed = false;
+  bool _pollInFlight = false;
 
   @override
   void initState() {
@@ -67,10 +68,11 @@ class _NotificationWatcherState extends ConsumerState<NotificationWatcher>
   }
 
   Future<void> _poll() async {
-    if (!ref.read(authProvider).isAuthenticated) {
+    if (_pollInFlight || !ref.read(authProvider).isAuthenticated) {
       return;
     }
 
+    _pollInFlight = true;
     try {
       final result = await ref.read(notificationRepositoryProvider).fetchNotifications();
       final notifications = result.data;
@@ -92,6 +94,8 @@ class _NotificationWatcherState extends ConsumerState<NotificationWatcher>
       _knownIds = notifications.map((n) => n.id).toSet();
     } catch (_) {
       // Keep polling; the in-app screen still has manual retry.
+    } finally {
+      _pollInFlight = false;
     }
   }
 

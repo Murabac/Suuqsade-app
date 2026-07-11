@@ -28,9 +28,19 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      ref.invalidate(orderDetailProvider(widget.orderId));
-    });
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _refreshOrderDetail());
+  }
+
+  void _refreshOrderDetail() {
+    final order = ref.read(orderDetailProvider(widget.orderId)).valueOrNull;
+    if (order != null && !order.isProductMetadataLoading) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+      return;
+    }
+
+    // ignore: unused_result
+    ref.refresh(orderDetailProvider(widget.orderId));
   }
 
   @override
@@ -53,17 +63,21 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         title: Text(l10n.orderDetails),
       ),
       body: orderAsync.when(
+        skipLoadingOnReload: true,
         loading: () => LoadingState(message: l10n.loading),
         error: (e, _) => ErrorState(
           title: l10n.couldNotLoadOrder,
           subtitle: e.toString(),
           retryLabel: l10n.retry,
-          onRetry: () => ref.invalidate(orderDetailProvider(widget.orderId)),
+          onRetry: () {
+            // ignore: unused_result
+            ref.refresh(orderDetailProvider(widget.orderId));
+          },
         ),
         data: (order) => RefreshIndicator(
           onRefresh: () async {
-            ref.invalidate(orderDetailProvider(widget.orderId));
-            await ref.read(orderDetailProvider(widget.orderId).future);
+            // ignore: unused_result
+            await ref.refresh(orderDetailProvider(widget.orderId).future);
           },
           child: ListView(
             padding: const EdgeInsets.all(20),

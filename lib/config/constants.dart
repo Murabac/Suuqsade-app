@@ -45,5 +45,3 @@ const orderTimelineSteps = [
   ('shipped', 'Shipped'),
   ('delivered', 'Delivered'),
 ];
-
-const supportedLinkPattern = r'(shein\.com|amazon\.)';

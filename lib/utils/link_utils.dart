@@ -1,5 +1,3 @@
-import 'package:suuqsade/config/constants.dart';
-
 /// SHEIN/Amazon shares often paste marketing text plus a URL on its own line.
 String normalizeProductLinkInput(String raw) {
   final trimmed = raw.trim();
@@ -19,5 +17,14 @@ String? extractProductUrl(String text) {
 }
 
 bool isSupportedProductLink(String link) {
-  return RegExp(supportedLinkPattern, caseSensitive: false).hasMatch(link);
+  final host = Uri.tryParse(link)?.host.toLowerCase();
+  if (host == null || host.isEmpty) {
+    return false;
+  }
+
+  if (host == 'shein.com' || host.endsWith('.shein.com')) {
+    return true;
+  }
+
+  return RegExp(r'(^|\.)amazon\.[a-z]{2,}$').hasMatch(host);
 }
