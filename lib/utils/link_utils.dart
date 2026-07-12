@@ -26,5 +26,7 @@ bool isSupportedProductLink(String link) {
     return true;
   }
 
-  return RegExp(r'(^|\.)amazon\.[a-z]{2,}$').hasMatch(host);
+  return RegExp(
+    r'^(?:[a-z0-9-]+\.)*amazon\.(?:com|ae|co\.uk|de|fr|ca|it|es|nl|se|pl|sa|sg|in|jp|com\.au|com\.mx|com\.be|com\.tr)$',
+  ).hasMatch(host);
 }

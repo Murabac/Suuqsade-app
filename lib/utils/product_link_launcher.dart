@@ -1,11 +1,12 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const sheinStoreUrl = 'https://www.shein.com/';
 const amazonStoreUrl = 'https://www.amazon.ae/';
 const _linksChannel = MethodChannel('com.suuqsade.suuqsade/links');
+
+bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 bool isSheinLink(String url) {
   final host = Uri.tryParse(url)?.host.toLowerCase();
@@ -22,7 +23,9 @@ bool isAmazonLink(String url) {
     return false;
   }
 
-  return RegExp(r'(^|\.)amazon\.[a-z]{2,}$').hasMatch(host);
+  return RegExp(
+    r'^(?:[a-z0-9-]+\.)*amazon\.(?:com|ae|co\.uk|de|fr|ca|it|es|nl|se|pl|sa|sg|in|jp|com\.au|com\.mx|com\.be|com\.tr)$',
+  ).hasMatch(host);
 }
 
 /// Opens the retailer app when installed, otherwise the product page in the browser.
@@ -49,7 +52,7 @@ Future<bool> openSheinStore() => openProductLink(sheinStoreUrl);
 Future<bool> openAmazonStore() => _tryLaunch(Uri.parse(amazonStoreUrl));
 
 Future<bool> _openSheinNative(String url) async {
-  if (!Platform.isAndroid) {
+  if (!_isAndroid) {
     return false;
   }
 

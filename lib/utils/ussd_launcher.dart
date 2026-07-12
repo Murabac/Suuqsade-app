@@ -1,11 +1,12 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:suuqsade/config/constants.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const _ussdChannel = MethodChannel('com.suuqsade.suuqsade/ussd');
+
+bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 enum DialUssdResult { success, cancelled, failed }
 
@@ -56,7 +57,7 @@ String buildUssdCode({
 }
 
 Future<List<SimCard>> getSimCards() async {
-  if (!Platform.isAndroid) {
+  if (!_isAndroid) {
     return const [];
   }
 
@@ -75,7 +76,7 @@ Future<bool> dialUssd(
   String ussd, {
   SimCard? sim,
 }) async {
-  if (Platform.isAndroid) {
+  if (_isAndroid) {
     try {
       final result = await _ussdChannel.invokeMethod<bool>(
         'callUssd',
@@ -114,7 +115,7 @@ Future<DialUssdResult> dialUssdWithSimPicker({
   required String chooseSimTitle,
   required String Function(int slot) simSlotLabel,
 }) async {
-  if (!Platform.isAndroid) {
+  if (!_isAndroid) {
     final ok = await dialUssd(ussd);
     return ok ? DialUssdResult.success : DialUssdResult.failed;
   }

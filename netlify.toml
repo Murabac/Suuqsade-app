@@ -1,0 +1,11 @@
+# Netlify: SPA routing + proxy API to Bluehost (avoids HTTPS -> HTTP mixed content)
+[[redirects]]
+  from = "/api/*"
+  to = "http://suuqsade.dispatchagency1.com/public/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:suuqsade/models/notification.dart';
 
@@ -16,7 +17,7 @@ class SystemNotificationService {
   static const _channelDescription = 'Updates about your Suuqsade orders';
 
   Future<void> initialize(NotificationTapHandler onTap) async {
-    if (_initialized) {
+    if (kIsWeb || _initialized) {
       return;
     }
 
@@ -42,7 +43,7 @@ class SystemNotificationService {
   }
 
   Future<void> show(AppNotification notification) async {
-    if (!_initialized) {
+    if (kIsWeb || !_initialized) {
       return;
     }
 
